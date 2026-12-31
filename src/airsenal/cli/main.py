@@ -15,6 +15,7 @@ from airsenal.cli.optimize import app as optimize_app
 from airsenal.cli.plot import plot
 from airsenal.cli.predict import predict
 from airsenal.cli.replay import replay
+from airsenal.cli.rl import app as rl_app
 from airsenal.cli.run import run
 from airsenal.core.logging import configure_logging
 from airsenal.core.lookup import ConfigError
@@ -59,6 +60,7 @@ app.add_typer(env_app, name="env")
 app.add_typer(apply_app, name="apply")
 app.add_typer(dump_app, name="dump")
 app.command()(replay)
+app.add_typer(rl_app, name="rl")
 app.command()(plot)
 
 

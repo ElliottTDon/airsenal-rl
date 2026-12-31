@@ -23,6 +23,8 @@ PACKAGE_ROOT = REPO_ROOT / "src" / "airsenal"
 # Modules that need optional packages, so are allowed to fail to import.
 OPTIONAL_DEPENDENCY_MODULES = {
     "airsenal.reporting.plots",  # matplotlib, in the "plot" extra
+    "airsenal.optimization.rl.env",  # gymnasium, in the "rl" extra
+    "airsenal.optimization.rl.training",  # stable-baselines3, in the "rl" extra
 }
 
 _GUARD_SCRIPT = textwrap.dedent(

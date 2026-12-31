@@ -39,6 +39,7 @@ allow-direct-references = true
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8.3", "seaborn>=0.13.2"]
 notebook = ["airsenal[plot]", "jupyterlab>=4.1.2"]
+rl = ["gymnasium>=1.0", "stable-baselines3>=2.4"]
 
 [project.scripts]
 airsenal = "airsenal.cli.main:main_cli"
@@ -49,7 +50,7 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
-    "airsenal[plot]",
+    "airsenal[plot,rl]",
     "import-linter>=2.14",
     "pandas-stubs>=2.3.3.260113",
     "pre-commit>=4.3.0",
