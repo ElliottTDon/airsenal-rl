@@ -18,7 +18,7 @@ from sqlalchemy.orm.session import Session
 
 from airsenal.game.chips import chips_used_up
 from airsenal.game.enums import Chip
-from airsenal.game.scoring import MAX_FREE_TRANSFERS
+from airsenal.game.rules import SeasonRules, rules_for
 from airsenal.optimization.moves import ChipSchedule, GameweekMove
 from airsenal.optimization.plan import Plan, TransferSearchResult
 from airsenal.optimization.squad_score import SquadScoringConfig
@@ -206,7 +206,6 @@ class TransferConstraints:
     max_total_hit: int | None = DEFAULT_MAX_TOTAL_HIT
     allow_unused_transfers: bool = False
     max_opt_transfers: int = DEFAULT_MAX_OPT_TRANSFERS
-    max_free_transfers: int = MAX_FREE_TRANSFERS
     # Whether a plan can only play each chip once, even if its gameweeks are in both
     # halves of the season and there is one of the chip for each half.
     each_chip_once: bool = False
@@ -231,6 +230,11 @@ class TransferSearchRequest:
     # (gameweek, chip) for each chip the entry played before the window, so the search
     # does not play one again in the same half of the season.
     chips_played: tuple[tuple[int, Chip], ...] = ()
+
+    @property
+    def rules(self) -> SeasonRules:
+        """The rules of the season being played."""
+        return rules_for(self.season)
 
     def chips_used_up(self, plan: Plan, gameweek: int) -> tuple[Chip, ...]:
         """The chips that can't be played in `gameweek`, having followed `plan`."""

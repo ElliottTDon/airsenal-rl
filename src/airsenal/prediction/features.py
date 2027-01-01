@@ -173,7 +173,8 @@ def get_player_history_df(
             )
 
     df = pd.DataFrame(player_data, columns=list(PLAYER_HISTORY_COLUMNS))
-    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+    # padding rows have no time zone, which can't be mixed with dates that do
+    df["date"] = pd.to_datetime(df["date"], errors="coerce", utc=True)
     return df
 
 

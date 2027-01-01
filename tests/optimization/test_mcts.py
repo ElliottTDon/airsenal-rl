@@ -125,7 +125,7 @@ def _brute_force(request: TransferSearchRequest) -> tuple[float, int]:
             allow_unused_transfers=constraints.allow_unused_transfers,
             max_opt_transfers=constraints.max_opt_transfers,
             chips=request.chip_schedule.for_gameweek(gameweek),
-            max_free_transfers=constraints.max_free_transfers,
+            rules=request.rules,
         )
         best, nodes = float("-inf"), 0
         for move, new_free_transfers, new_hit, hit in branches:

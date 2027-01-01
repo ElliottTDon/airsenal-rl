@@ -17,6 +17,9 @@ from airsenal.optimization.transfer_optimizers.rl import (
     default_policy_path,
     load_policy,
 )
+from airsenal.prediction.player_models import DEFAULT_PLAYER_MODEL
+from airsenal.prediction.points_models import build_points_model
+from airsenal.prediction.team_models import DEFAULT_TEAM_MODEL
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -44,10 +47,21 @@ def _training() -> ModuleType:
 
 
 @app.command()
-def prepare(season: options.Season) -> None:
-    """Predict every gameweek of a past season, to train or evaluate on."""
+def prepare(
+    season: options.Season,
+    player_model: options.PlayerModel = DEFAULT_PLAYER_MODEL,
+    team_model: options.TeamModel = DEFAULT_TEAM_MODEL,
+) -> None:
+    """
+    Predict every gameweek of a past season, to train or evaluate on.
+
+    The default models need expected goals, which start in 2223. For that season and
+    earlier ones use `--team-model extended --player-model conjugate`. Predictions
+    already in the database are used again, whichever models made them.
+    """
+    points_model = build_points_model(team_model=team_model, player_model=player_model)
     with session_scope() as dbsession:
-        prepare_season(season=season, dbsession=dbsession)
+        prepare_season(points_model, season=season, dbsession=dbsession)
 
 
 @app.command()

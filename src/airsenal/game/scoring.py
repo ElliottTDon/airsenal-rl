@@ -1,4 +1,8 @@
-"""FPL points for goals, assists, clean sheets etc., and squad and transfer rules."""
+"""
+FPL points for goals, assists, clean sheets etc., and squad and transfer rules.
+
+These are the current rules. `rules.py` has what was different in past seasons.
+"""
 
 from airsenal.game.enums import Position
 
@@ -61,26 +65,5 @@ MAX_MINUTES_MATCH = 90
 
 # Squad and transfer rules.
 SQUAD_SIZE = 15
-MAX_FREE_TRANSFERS = 5  # from 2425; a replay of an earlier season still uses 5
+MAX_FREE_TRANSFERS = 5
 POINTS_HIT_COST = 4  # points lost per transfer beyond the free ones
-
-
-def free_transfers_after(
-    n_transfers: int,
-    prev_free_transfers: int,
-    max_free_transfers: int = MAX_FREE_TRANSFERS,
-    rebuilds_squad: bool = False,
-) -> int:
-    """
-    How many free transfers are available the gameweek after making `n_transfers`.
-
-    One is added each gameweek, up to `max_free_transfers`, and there is always at
-    least one.
-
-    Args:
-        rebuilds_squad: True for a wildcard or free hit, which don't change the number
-            of free transfers.
-    """
-    if rebuilds_squad:
-        return prev_free_transfers
-    return max(1, min(max_free_transfers, 1 + prev_free_transfers - n_transfers))

@@ -13,7 +13,7 @@ from airsenal.db.queries.players import get_player_from_api_id
 from airsenal.db.session import get_session
 from airsenal.game.enums import Chip
 from airsenal.game.mappings import chips_by_api_name
-from airsenal.game.scoring import free_transfers_after
+from airsenal.game.rules import rules_for
 from airsenal.game.season import CURRENT_SEASON
 from airsenal.remote.errors import (
     RemoteConnectionError,
@@ -126,6 +126,7 @@ def get_free_transfers(
     fetcher = fetcher if fetcher is not None else get_fetcher()
     dbsession = get_session(dbsession)
     fpl_team_id = fpl_team_id if fpl_team_id is not None else fetcher.FPL_TEAM_ID
+    rules = rules_for(season)
     if season == CURRENT_SEASON and not is_replay:
         # we will use the API to estimate num transfers
         if fpl_team_id is None:
@@ -152,6 +153,7 @@ def get_free_transfers(
                 starting_gameweek = get_entry_start_gameweek(
                     fpl_team_id, fetcher=fetcher
                 )
+                num_free_transfers = rules.with_events(1, starting_gameweek + 1)
                 rebuilt_in_history = rebuilt_gameweeks_from_history(data)
                 # Update the number of free transfers for each gameweek in order, from
                 # the one after the entry started to the one before `gameweek`.
@@ -160,9 +162,10 @@ def get_free_transfers(
                         continue
                     if gameweek is not None and entry["event"] >= gameweek:
                         break
-                    num_free_transfers = free_transfers_after(
+                    num_free_transfers = rules.free_transfers_after(
                         entry["event_transfers"],
                         num_free_transfers,
+                        entry["event"],
                         rebuilds_squad=entry["event"] in rebuilt_in_history,
                     )
             return num_free_transfers
@@ -198,15 +201,16 @@ def get_free_transfers(
                 rebuilt_gameweeks.add(t.gameweek)
             continue
         gameweek_transactions[t.gameweek] += 1
-    num_free_transfers = 1
+    num_free_transfers = rules.with_events(1, starting_gameweek + 1)
     if gameweek is None and (season != CURRENT_SEASON or is_replay):
         msg = "Gameweek must be specified for historical data"
         raise ValueError(msg)
     gameweek = gameweek or next_gameweek()
     for previous_gameweek in range(starting_gameweek + 1, gameweek):
-        num_free_transfers = free_transfers_after(
+        num_free_transfers = rules.free_transfers_after(
             gameweek_transactions[previous_gameweek],
             num_free_transfers,
+            previous_gameweek,
             rebuilds_squad=previous_gameweek in rebuilt_gameweeks,
         )
 

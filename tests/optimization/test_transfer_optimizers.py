@@ -9,7 +9,7 @@ import pickle
 import pytest
 
 from airsenal.game.enums import Chip
-from airsenal.optimization.moves import MAX_FREE_TRANSFERS, GameweekMove
+from airsenal.optimization.moves import GameweekMove
 from airsenal.optimization.plan import (
     GameweekOutcome,
     Plan,
@@ -80,12 +80,10 @@ def test_constraint_defaults():
     assert constraints.max_total_hit == 8
     assert constraints.allow_unused_transfers is False
     assert constraints.max_opt_transfers == 2
-    # The workers get the maximum from here, rather than having their own default
-    assert constraints.max_free_transfers == MAX_FREE_TRANSFERS
 
 
 def test_constraints_can_be_pickled():
-    constraints = TransferConstraints(max_total_hit=8, max_free_transfers=3)
+    constraints = TransferConstraints(max_total_hit=8, max_opt_transfers=3)
     assert pickle.loads(pickle.dumps(constraints)) == constraints
 
 

@@ -2,12 +2,13 @@
 Splitting a player's actual FPL score into the components that predict it.
 
 This gives each component's expected points something to be scored against. The
-components sum to `PlayerScore.points` exactly for every performance in 2425 and
+components sum to `PlayerScore.points` exactly for every performance from 1617 to
 2526, so this also acts as a check on the scoring rules.
 """
 
 from airsenal.db.models import PlayerScore
 from airsenal.game.enums import Position
+from airsenal.game.rules import rules_for
 from airsenal.game.scoring import (
     MIN_MINUTES_FULL,
     def_cons_required,
@@ -15,7 +16,6 @@ from airsenal.game.scoring import (
     points_for_assist,
     points_for_cs,
     points_for_def_cons,
-    points_for_goal,
     points_for_own_goal,
     points_for_penalty_miss,
     points_for_penalty_save,
@@ -23,6 +23,7 @@ from airsenal.game.scoring import (
     points_for_yellow_card,
     saves_for_point,
 )
+from airsenal.game.season import CURRENT_SEASON
 
 # Points from own goals and from saved or missed penalties, which no component
 # predicts. They are about 0.5% of all points awarded, and are reported separately
@@ -30,7 +31,9 @@ from airsenal.game.scoring import (
 RESIDUAL = "residual"
 
 
-def actual_component_points(score: PlayerScore, position: str) -> dict[str, float]:
+def actual_component_points(
+    score: PlayerScore, position: str, season: str = CURRENT_SEASON
+) -> dict[str, float]:
     """
     The points a player actually earned from each component in one performance.
 
@@ -40,6 +43,7 @@ def actual_component_points(score: PlayerScore, position: str) -> dict[str, floa
     Raises:
         ValueError: For a position AIrsenal does not model
     """
+    points_for_goal = rules_for(season).points_for_goal
     if position not in points_for_goal:
         msg = f"{position} is not a position with scoring rules"
         raise ValueError(msg)

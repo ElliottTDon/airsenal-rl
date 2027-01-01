@@ -4,7 +4,8 @@ import pandas as pd
 from scipy.stats import multinomial
 from sqlalchemy.orm import Session
 
-from airsenal.game.scoring import points_for_assist, points_for_goal
+from airsenal.game.rules import CURRENT_RULES, SeasonRules, rules_for
+from airsenal.game.scoring import points_for_assist
 from airsenal.prediction.protocols import ComponentRequest
 
 
@@ -13,6 +14,7 @@ def get_attacking_points(
     minutes: int | float,
     team_score_prob: dict[int, float],
     player_prob: pd.Series | dict[str, float],
+    rules: SeasonRules = CURRENT_RULES,
 ) -> float:
     """Calculate expected attacking points (goals and assists) for a player."""
     if minutes == 0.0:
@@ -32,7 +34,8 @@ def get_attacking_points(
 
     def _get_partition_score(partition: list[int]) -> int:
         return (
-            points_for_goal[position] * partition[0] + points_for_assist * partition[1]
+            rules.points_for_goal[position] * partition[0]
+            + points_for_assist * partition[1]
         )
 
     exp_points = 0.0
@@ -60,13 +63,17 @@ class AttackingComponent:
 
     name = "attacking"
 
+    def __init__(self) -> None:
+        self.rules = CURRENT_RULES
+
     def fit(
         self,
         gameweek: int,  # noqa: ARG002
-        season: str,  # noqa: ARG002
+        season: str,
         dbsession: Session,  # noqa: ARG002
     ) -> "AttackingComponent":
-        """Nothing to fit: the player and team models are fitted separately."""
+        """Only sets the rules: the player and team models are fitted separately."""
+        self.rules = rules_for(season)
         return self
 
     def expected_points(self, request: ComponentRequest) -> float:
@@ -78,4 +85,5 @@ class AttackingComponent:
                 "prob_score": request.prob_score,
                 "prob_assist": request.prob_assist,
             },
+            self.rules,
         )

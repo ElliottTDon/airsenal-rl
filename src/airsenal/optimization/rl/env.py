@@ -4,16 +4,18 @@ The transfer game as a Gymnasium environment.
 An episode is a season, or the rest of one. Each step either makes one of the
 `N_CANDIDATES` best transfers (actions 1 to `N_CANDIDATES`) or ends the gameweek
 (action 0). The gameweek also ends once `max_transfers` have been made, or if the
-chosen transfer doesn't exist.
+chosen transfer doesn't exist. Each season is played under the rules it really had.
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 import gymnasium as gym
 import numpy as np
 import numpy.typing as npt
 
+from airsenal.game.scoring import SQUAD_SIZE
 from airsenal.optimization.protocols import DEFAULT_MAX_OPT_TRANSFERS
 from airsenal.optimization.rl.game import (
     N_CANDIDATES,
@@ -57,6 +59,8 @@ class TransferEnv(gym.Env[Observation, np.int64]):
         Set up the environment.
 
         Args:
+            max_transfers: The most transfers in one gameweek, except in one with
+                unlimited transfers, when the whole squad can be changed.
             random_start: Start each episode at a random gameweek in the first three
                 quarters of the season, rather than the first.
         """
@@ -85,12 +89,27 @@ class TransferEnv(gym.Env[Observation, np.int64]):
         self.data = self.seasons[int(self.np_random.integers(len(self.seasons)))]
         n_starts = max(1, len(self.data) * 3 // 4) if self.random_start else 1
         self.index = int(self.np_random.integers(n_starts))
-        self.state = self.builder.build(self.data.view(self.index), self.np_random)
+        state = self.builder.build(self.data.view(self.index), self.np_random)
+        self.state = replace(
+            state,
+            free_transfers=self.data.rules.with_events(
+                state.free_transfers, self.gameweek
+            ),
+        )
         self._held_points = [
             actual_points(self.state, self.data, i) if i >= self.index else 0
             for i in range(len(self.data))
         ]
         return self._observe(), {}
+
+    @property
+    def gameweek(self) -> int:
+        """The gameweek being played."""
+        return int(self.data.gameweeks[self.index])
+
+    def _transfer_limit(self) -> int:
+        unlimited = self.data.rules.has_unlimited_transfers(self.gameweek)
+        return SQUAD_SIZE if unlimited else self.max_transfers
 
     def step(
         self, action: np.int64
@@ -99,7 +118,7 @@ class TransferEnv(gym.Env[Observation, np.int64]):
         if 0 <= choice < len(self.candidates):
             view = self.data.view(self.index)
             self.state = make_transfer(self.state, view, self.candidates, choice)
-            if self.state.n_transfers < self.max_transfers:
+            if self.state.n_transfers < self._transfer_limit():
                 return self._observe(), 0.0, False, False, {}
         return self._end_gameweek()
 
@@ -108,21 +127,23 @@ class TransferEnv(gym.Env[Observation, np.int64]):
         points = actual_points(self.state, self.data, self.index) - hit
         reward = (points - self._held_points[self.index]) / REWARD_SCALE
         info = {
-            "gameweek": int(self.data.gameweeks[self.index]),
+            "gameweek": self.gameweek,
             "points": points,
             "points_hit": hit,
             "n_transfers": self.state.n_transfers,
         }
+        next_state = self.state.next_gameweek(self.gameweek, self.data.rules)
         self.index += 1
         terminated = self.index == len(self.data)
         if terminated:
             return np.zeros(N_FEATURES, dtype=np.float32), reward, True, False, info
-        self.state = self.state.next_gameweek()
+        self.state = next_state
         return self._observe(), reward, False, False, info
 
     def _observe(self) -> Observation:
         view = self.data.view(self.index)
         self.candidates = candidate_transfers(self.state, view)
-        gameweek = int(self.data.gameweeks[self.index])
-        self.observation = observe(self.state, view, self.candidates, gameweek)
+        self.observation = observe(
+            self.state, view, self.candidates, self.gameweek, self.data.rules
+        )
         return self.observation

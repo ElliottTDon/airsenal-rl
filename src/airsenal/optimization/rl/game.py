@@ -17,12 +17,8 @@ import numpy as np
 import numpy.typing as npt
 
 from airsenal.game.enums import Position
-from airsenal.game.scoring import (
-    MAX_FREE_TRANSFERS,
-    POINTS_HIT_COST,
-    SQUAD_SIZE,
-    free_transfers_after,
-)
+from airsenal.game.rules import SeasonRules, rules_for
+from airsenal.game.scoring import MAX_FREE_TRANSFERS, POINTS_HIT_COST, SQUAD_SIZE
 from airsenal.optimization.squad_score import DEFAULT_DISCOUNT
 from airsenal.squad.lineup import FORMATION_POSITIONS, FORMATIONS
 from airsenal.squad.squad import TOTAL_PER_POSITION, SubWeights
@@ -36,7 +32,7 @@ HORIZON = 3
 # Transfers the policy chooses between at each step.
 N_CANDIDATES = 5
 # Observations are this long; see `observe`.
-N_SQUAD_FEATURES = 7
+N_SQUAD_FEATURES = 9
 N_CANDIDATE_FEATURES = 4
 N_FEATURES = N_SQUAD_FEATURES + N_CANDIDATES * N_CANDIDATE_FEATURES
 
@@ -102,6 +98,11 @@ class SeasonData:
     def __len__(self) -> int:
         return len(self.gameweeks)
 
+    @property
+    def rules(self) -> SeasonRules:
+        """The rules this season was really played under."""
+        return rules_for(self.season)
+
     @cached_property
     def _views(self) -> list[GameweekView]:
         return [
@@ -142,14 +143,12 @@ class SquadState:
         """The hit for the transfers made so far this gameweek."""
         return POINTS_HIT_COST * max(0, self.n_transfers - self.free_transfers)
 
-    def next_gameweek(
-        self, max_free_transfers: int = MAX_FREE_TRANSFERS
-    ) -> "SquadState":
-        """The same squad, ready to make the next gameweek's transfers."""
+    def next_gameweek(self, gameweek: int, rules: SeasonRules) -> "SquadState":
+        """The squad after `gameweek`, ready to make the next one's transfers."""
         return replace(
             self,
-            free_transfers=free_transfers_after(
-                self.n_transfers, self.free_transfers, max_free_transfers
+            free_transfers=rules.free_transfers_after(
+                self.n_transfers, self.free_transfers, gameweek
             ),
             changed=(),
             sold=(),
@@ -286,19 +285,28 @@ def observe(
     view: GameweekView,
     candidates: Candidates,
     gameweek: int,
+    rules: SeasonRules,
 ) -> npt.NDArray[np.float32]:
     """
     What the policy sees, scaled so that values are mostly between -1 and 1.
 
     First the squad's features (`N_SQUAD_FEATURES`), then the features of each of the
     `N_CANDIDATES` best transfers, which are zero if there are fewer.
+
+    The season's rules are included as the most free transfers that can be saved, and
+    how many there would be next gameweek if this one ended now. The second includes
+    any one-off event next gameweek.
     """
     squad_expected = view.expected[state.players]
     next_hit = POINTS_HIT_COST * (state.n_transfers >= state.free_transfers)
+    next_free_transfers = state.next_gameweek(gameweek, rules).free_transfers
     features = np.zeros(N_FEATURES, dtype=np.float32)
     features[:N_SQUAD_FEATURES] = [
         gameweek / 38,
+        # 3 if transfers are unlimited, as there are then as many as players
         state.free_transfers / MAX_FREE_TRANSFERS,
+        rules.max_free_transfers / MAX_FREE_TRANSFERS,
+        next_free_transfers / MAX_FREE_TRANSFERS,
         state.n_transfers / 2,
         next_hit / POINTS_HIT_COST,
         state.bank / 50,

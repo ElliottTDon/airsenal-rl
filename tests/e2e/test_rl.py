@@ -13,6 +13,7 @@ import pytest
 
 from airsenal.core.lookup import ConfigError
 from airsenal.game.enums import Chip
+from airsenal.game.rules import rules_for
 from airsenal.optimization.moves import ChipSchedule
 from airsenal.optimization.protocols import (
     TransferConstraints,
@@ -26,6 +27,7 @@ from airsenal.optimization.rl.game import (
     actual_points,
     candidate_transfers,
     make_transfer,
+    observe,
     sell_prices,
     squad_points,
 )
@@ -44,7 +46,9 @@ from tests.e2e.conftest import PAST_SEASONS
 
 pytest.importorskip("stable_baselines3")
 
+import gymnasium as gym
 from gymnasium.utils.env_checker import check_env
+from stable_baselines3 import PPO
 
 from airsenal.optimization.rl.env import (
     END_GAMEWEEK,
@@ -284,6 +288,61 @@ def test_second_transfer_costs_a_hit(data):
     assert reward == pytest.approx((info["points"] - held) / REWARD_SCALE)
 
 
+def as_season(data, season, first_gameweek):
+    """The same players and points, as if they were from part of another season."""
+    gameweeks = np.arange(first_gameweek, first_gameweek + len(data))
+    return replace(data, season=season, gameweeks=gameweeks)
+
+
+def hold_from_start(data):
+    """The free transfers in each gameweek, if none are made."""
+    env = TransferEnv([data], random_start=False)
+    env.reset(seed=0)
+    free_transfers, terminated = [], False
+    while not terminated:
+        free_transfers.append(env.state.free_transfers)
+        _, _, terminated, _, _ = env.step(END_GAMEWEEK)
+    return free_transfers
+
+
+def test_seasons_are_played_under_their_own_rules(data):
+    assert hold_from_start(as_season(data, "2324", 1)) == [1, 2, 2, 2, 2, 2, 2, 2]
+    assert hold_from_start(as_season(data, "2425", 1)) == [1, 2, 3, 4, 5, 5, 5, 5]
+    # unlimited transfers in gameweek 17
+    assert hold_from_start(as_season(data, "2223", 15)) == [1, 2, 15, 1, 2, 2, 2, 2]
+    # also if the episode starts there
+    assert hold_from_start(as_season(data, "2223", 17))[:2] == [15, 1]
+    # topped up to five in gameweek 16
+    assert hold_from_start(as_season(data, "2526", 15))[:2] == [1, 5]
+
+
+def test_whole_squad_can_change_with_unlimited_transfers(data):
+    env = TransferEnv([as_season(data, "2223", 17)], random_start=False)
+    env.reset(seed=0)
+    for _ in range(3):
+        _, _, _, _, info = env.step(1)
+        assert info == {}, "the gameweek should not end after the usual two transfers"
+    _, _, _, _, info = env.step(END_GAMEWEEK)
+    assert info["n_transfers"] == 3
+    assert info["points_hit"] == 0
+
+
+def test_policy_sees_the_rules(data, rng):
+    """The same squad and gameweek look different under different rules."""
+    view = data.view(0)
+    state = replace(SquadBuilder().build(view, rng), free_transfers=2)
+    candidates = candidate_transfers(state, view)
+
+    def seen(season, gameweek=5):
+        return observe(state, view, candidates, gameweek, rules_for(season))
+
+    changed = np.flatnonzero(seen("2324") != seen("2425"))
+    assert len(changed) == 2  # the most that can be saved, and next gameweek's
+    np.testing.assert_array_equal(seen("2425"), seen("2526"))
+    # before a one-off event
+    assert (seen("2425", 15) != seen("2526", 15)).sum() == 1
+
+
 # --------------------------- training and using a policy ---------------------------
 
 
@@ -387,6 +446,14 @@ def test_missing_policy_is_a_config_error(request_, tmp_path):
     optimizer = RLOptimizer(RLConfig(policy_path=tmp_path / "none.zip"))
     with pytest.raises(ConfigError, match="airsenal rl train"):
         optimizer.search(request_)
+
+
+def test_policy_from_other_version_is_a_config_error(tmp_path):
+    env = gym.make("CartPole-v1")
+    path = tmp_path / "old.zip"
+    PPO("MlpPolicy", env, device="cpu").save(path)
+    with pytest.raises(ConfigError, match="different version"):
+        load_policy(path)
 
 
 def test_search_flags_are_rejected():

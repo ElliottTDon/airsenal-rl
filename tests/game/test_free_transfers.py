@@ -2,7 +2,7 @@
 How many free transfers an entry has.
 
 The search starts with the number from `get_free_transfers`, and updates it with
-`calc_free_transfers`. Both use `game.scoring.free_transfers_after`.
+`calc_free_transfers`. Both use `SeasonRules.free_transfers_after`.
 """
 
 import pytest
@@ -11,7 +11,8 @@ from sqlalchemy.orm import sessionmaker
 
 from airsenal.db.models import Base, Transaction
 from airsenal.game.enums import Chip
-from airsenal.game.scoring import MAX_FREE_TRANSFERS, free_transfers_after
+from airsenal.game.rules import SeasonRules
+from airsenal.game.scoring import MAX_FREE_TRANSFERS
 from airsenal.game.season import CURRENT_SEASON
 from airsenal.optimization.moves import GameweekMove, calc_free_transfers
 from airsenal.remote.errors import RemoteError
@@ -31,21 +32,21 @@ from airsenal.squad.state import get_free_transfers
     ],
 )
 def test_free_transfers_after(n_transfers, previous, expected):
-    assert free_transfers_after(n_transfers, previous) == expected
+    assert SeasonRules().free_transfers_after(n_transfers, previous) == expected
 
 
 def test_free_transfers_reach_maximum_without_transfers():
     """You have MAX_FREE_TRANSFERS after four gameweeks without any transfers."""
     free_transfers = 1
     for _ in range(4):
-        free_transfers = free_transfers_after(0, free_transfers)
+        free_transfers = SeasonRules().free_transfers_after(0, free_transfers)
     assert free_transfers == MAX_FREE_TRANSFERS
 
 
 @pytest.mark.parametrize("chip", [Chip.WILDCARD, Chip.FREE_HIT])
 def test_wildcard_and_free_hit_keep_free_transfers(chip):
     # Since 24/25 you keep your free transfers after a wildcard or free hit
-    assert free_transfers_after(15, 3, rebuilds_squad=True) == 3
+    assert SeasonRules().free_transfers_after(15, 3, rebuilds_squad=True) == 3
     assert calc_free_transfers(GameweekMove(chip=chip), 3) == 3
 
 
@@ -57,7 +58,9 @@ def test_free_transfers_between_one_and_maximum(
 ):
     """You always have at least one free transfer, and never more than the maximum."""
     got = calc_free_transfers(
-        GameweekMove(n_transfers), prev_free_transfers, max_free_transfers
+        GameweekMove(n_transfers),
+        prev_free_transfers,
+        rules=SeasonRules(max_free_transfers=max_free_transfers),
     )
     assert 1 <= got <= max_free_transfers
 
@@ -68,7 +71,7 @@ def test_calc_free_transfers_matches_free_transfers_after():
         for previous in range(1, MAX_FREE_TRANSFERS + 1):
             assert calc_free_transfers(
                 GameweekMove(n_transfers), previous
-            ) == free_transfers_after(n_transfers, previous)
+            ) == SeasonRules().free_transfers_after(n_transfers, previous)
 
 
 # --- free transfers from the transactions table ---
@@ -117,7 +120,7 @@ def _rebuilt_squad(dbsession, season, gameweek, fpl_team_id=-1):
         )
 
 
-def _free_transfers(dbsession, gameweek, season="2223"):
+def _free_transfers(dbsession, gameweek, season="2425"):
     return get_free_transfers(
         gameweek=gameweek,
         season=season,
@@ -132,11 +135,11 @@ def test_other_seasons_are_not_counted(transaction_db):
     Transactions from another season with the same dummy fpl_team_id are not counted.
 
     `replay.get_dummy_id` picks the lowest unused id *within the season*, so replays of
-    2223 and 2324 can both use -1.
+    2425 and 2324 can both use -1.
     """
-    _initial_squad(transaction_db, "2223")
+    _initial_squad(transaction_db, "2425")
     for gameweek in range(2, 6):
-        _bought(transaction_db, "2223", gameweek, 100 + gameweek)
+        _bought(transaction_db, "2425", gameweek, 100 + gameweek)
     _initial_squad(transaction_db, "2324")
     transaction_db.commit()
 
@@ -148,21 +151,21 @@ def test_other_seasons_are_not_counted(transaction_db):
             dbsession=transaction_db,
             is_replay=True,
         )
-        == MAX_FREE_TRANSFERS
+        == 2
     )
 
 
 def test_one_transfer_every_gameweek(transaction_db):
     """If you make one transfer every gameweek you always have one free transfer."""
-    _initial_squad(transaction_db, "2223")
+    _initial_squad(transaction_db, "2425")
     for gameweek in range(2, 6):
-        _bought(transaction_db, "2223", gameweek, 100 + gameweek)
+        _bought(transaction_db, "2425", gameweek, 100 + gameweek)
     transaction_db.commit()
 
     assert (
         get_free_transfers(
             gameweek=6,
-            season="2223",
+            season="2425",
             fpl_team_id=-1,
             dbsession=transaction_db,
             is_replay=True,
@@ -177,18 +180,28 @@ def test_free_transfers_unchanged_by_wildcard(transaction_db):
 
     `calc_free_transfers` does the same in the search.
     """
-    _initial_squad(transaction_db, "2223")
-    _rebuilt_squad(transaction_db, "2223", gameweek=3)
+    _initial_squad(transaction_db, "2425")
+    _rebuilt_squad(transaction_db, "2425", gameweek=3)
     transaction_db.commit()
 
     # Gain one in each of GW2 and GW4, with no change for the wildcard in GW3
     assert _free_transfers(transaction_db, gameweek=5) == 3
 
 
+def test_free_transfers_reset_by_wildcard_before_2425(transaction_db):
+    """Replays of older seasons lose their saved transfers, as they really did."""
+    _initial_squad(transaction_db, "2324")
+    _rebuilt_squad(transaction_db, "2324", gameweek=4)
+    transaction_db.commit()
+
+    assert _free_transfers(transaction_db, gameweek=4, season="2324") == 2
+    assert _free_transfers(transaction_db, gameweek=5, season="2324") == 1
+
+
 def test_database_and_search_agree_after_wildcard(transaction_db):
     """Both functions should give the same number after a wildcard."""
-    _initial_squad(transaction_db, "2223")
-    _rebuilt_squad(transaction_db, "2223", gameweek=3)
+    _initial_squad(transaction_db, "2425")
+    _rebuilt_squad(transaction_db, "2425", gameweek=3)
     transaction_db.commit()
 
     before = _free_transfers(transaction_db, gameweek=3)
@@ -199,7 +212,7 @@ def test_database_and_search_agree_after_wildcard(transaction_db):
 
 def test_initial_squad_uses_no_free_transfers(transaction_db):
     """An entry has one free transfer for its second gameweek."""
-    _initial_squad(transaction_db, "2223")
+    _initial_squad(transaction_db, "2425")
     transaction_db.commit()
 
     assert _free_transfers(transaction_db, gameweek=2) == 1
@@ -207,9 +220,9 @@ def test_initial_squad_uses_no_free_transfers(transaction_db):
 
 def test_normal_transfer_uses_free_transfer(transaction_db):
     """Normal transfers are still counted."""
-    _initial_squad(transaction_db, "2223")
-    _bought(transaction_db, "2223", 2, 101)
-    _bought(transaction_db, "2223", 3, 102)
+    _initial_squad(transaction_db, "2425")
+    _bought(transaction_db, "2425", 2, 101)
+    _bought(transaction_db, "2425", 3, 102)
     transaction_db.commit()
 
     # one free transfer was used in each of GW2 and GW3, so there is one for GW4

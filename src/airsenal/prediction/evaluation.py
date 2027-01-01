@@ -880,7 +880,7 @@ def score_prediction_breakdown(
         )
         predicted_points.append(prediction.expected_points)
         actual_points.append(float(score.points))
-        total += _score_one(prediction, score, position)
+        total += _score_one(prediction, score, position, season)
 
     # The rank correlation needs all the performances at once, so unlike the errors it
     # can't be accumulated one at a time.
@@ -896,7 +896,7 @@ def score_prediction_breakdown(
 
 
 def _score_one(
-    prediction: PointsPrediction, score: PlayerScore, position: str
+    prediction: PointsPrediction, score: PlayerScore, position: str, season: str
 ) -> BreakdownScore:
     """One prediction against one performance, part by part."""
     error = abs(prediction.expected_points - float(score.points))
@@ -928,7 +928,7 @@ def _score_one(
 
     components = None
     if prediction.components is not None:
-        actual = actual_component_points(score, position)
+        actual = actual_component_points(score, position, season)
         components = {
             name: ErrorScore(
                 total_absolute_error=abs(expected - actual[name]), n_observations=1
