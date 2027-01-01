@@ -114,30 +114,49 @@ What is not covered:
 ## Results
 
 **It doesn't beat simple rules yet.** It has learned to make sensible transfers, but
-always using the free transfer is at least as good. These are for policies trained on
-2324 and 2425 with the default settings, then evaluated on 2526 from 50 starting squads,
-without any chips:
+always using the free transfer is about as good. Each row is from 50 starting squads,
+without any chips, and policies are only evaluated on seasons they weren't trained on.
+Policies are trained with the default settings and three random seeds.
+
+Evaluated on 2526:
 
 | policy | points | difference to using free transfers | transfers | hits |
 |---|---|---|---|---|
-| never transfer | 1574 | -460 ± 28 | 0 | 0 |
-| random | 1952 | -82 ± 14 | 59.3 | 86 |
-| use free transfers | 2034 | 0 | 38.0 | 0 |
-| trained, seed 0 | 1994 | -40 ± 12 | 27.3 | 2 |
-| trained, seed 1 | 2004 | -30 ± 12 | 29.5 | 2 |
-| trained, seed 2 | 2034 | 0 ± 12 | 36.4 | 8 |
+| never transfer | 1574 | -461 ± 26 | 0 | 0 |
+| random | 1966 | -70 ± 15 | 59.3 | 72 |
+| use free transfers | 2035 | 0 | 42.0 | 0 |
+| trained on 2324 and 2425 | 2019, 2040, 2006 | -17, +5, -30 (± 14) | 33.6 to 39.1 | 3 to 4 |
+| trained on 2223, 2324 and 2425 | 2025, 2030, 2004 | -10, -5, -32 (± 14) | 27.9 to 34.7 | 1 |
+
+Evaluated on 2223, which has the World Cup break and was predicted with the `extended`
+and `conjugate` models:
+
+| policy | points | difference to using free transfers | transfers | hits |
+|---|---|---|---|---|
+| never transfer | 1694 | -463 ± 24 | 0 | 0 |
+| random | 2051 | -106 ± 13 | 60.4 | 82 |
+| use free transfers | 2157 | 0 | 48.4 | 0 |
+| trained on 2324 and 2425 | 2124, 2142, 2161 | -33, -15, +4 (± 15) | 46.1 to 48.4 | 24 to 25 |
+
+Adding 2223 to the training made no clear difference.
+
+Playing by the season's own rules matters most in 2223. "Use free transfers" scores
+61 ± 16 more there (over 30 squads) than if the current rules are used without any
+one-off events, as it can rebuild the squad during the World Cup. In 2526 the extra
+transfers in gameweek 16 made no difference (-1 ± 15), and in 2324 and 2425 the results
+are identical, as it never saves a transfer to begin with.
 
 "Use free transfers" makes the transfer with the largest predicted gain whenever one is
 free. The errors are for the choice of starting squad only. They don't include how much
-luck there is in a season, and there is only one season here.
+luck there is in a season, and there are only two seasons here.
 
-The seed 0 policy was also compared to the default `auto` optimizer by replaying
+An earlier policy, which wasn't shown the rules, was also compared to the default `auto` optimizer by replaying
 gameweeks 2 to 38 of 2526 from the same squad. The policy scored 1922 points and `auto`
 scored 1931. That is one replay of each, so it doesn't show that either is better.
 
 Some reasons it may not do better, and so places to start:
 
-- Two seasons is only 76 gameweeks of real results, which are mostly luck. More seasons
+- Three seasons is only 114 gameweeks of real results, which are mostly luck. More seasons
   would help most, or a reward that uses predicted as well as real points.
 - The policy is only shown transfers that are already sorted by predicted gain, so
   "take the first" is hard to beat.
