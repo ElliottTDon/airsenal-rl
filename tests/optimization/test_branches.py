@@ -7,8 +7,9 @@ These use `next_gameweek_transfers` and `count_expected_outputs`.
 import pytest
 
 from airsenal.game.enums import Chip
+from airsenal.game.rules import SeasonRules
+from airsenal.game.scoring import MAX_FREE_TRANSFERS
 from airsenal.optimization.moves import (
-    MAX_FREE_TRANSFERS,
     ChipSchedule,
     GameweekChips,
 )
@@ -233,7 +234,7 @@ def test_next_gameweek_transfers_2ft_no_unused():
             max_total_hit=None,
             allow_unused_transfers=False,
             max_opt_transfers=2,
-            max_free_transfers=2,
+            rules=SeasonRules(max_free_transfers=2),
         )
     )
     expected = [("1", 2, 0, 0), ("2", 1, 0, 0)]
@@ -250,7 +251,7 @@ def test_next_gameweek_transfers_5ft_no_unused_max5():
             max_total_hit=None,
             allow_unused_transfers=False,
             max_opt_transfers=5,
-            max_free_transfers=5,
+            rules=SeasonRules(max_free_transfers=5),
         )
     )
     expected = [
@@ -273,7 +274,7 @@ def test_next_gameweek_transfers_3ft_no_hit_max5():
             max_total_hit=0,
             allow_unused_transfers=False,
             max_opt_transfers=5,
-            max_free_transfers=5,
+            rules=SeasonRules(max_free_transfers=5),
         )
     )
     expected = [("0", 4, 0, 0), ("1", 3, 0, 0), ("2", 2, 0, 0), ("3", 1, 0, 0)]
@@ -338,7 +339,7 @@ def test_next_gameweek_transfers_2ft_allow_wildcard():
             allow_unused_transfers=True,
             max_opt_transfers=2,
             chips=GameweekChips(chips_allowed=(Chip.WILDCARD,)),
-            max_free_transfers=2,
+            rules=SeasonRules(max_free_transfers=2),
         )
     )
     expected = [("0", 2, 0, 0), ("1", 2, 0, 0), ("2", 1, 0, 0), ("W", 2, 0, 0)]
@@ -355,7 +356,7 @@ def test_next_gameweek_transfers_5ft_allow_wildcard():
             allow_unused_transfers=True,
             max_opt_transfers=5,
             chips=GameweekChips(chips_allowed=(Chip.WILDCARD,)),
-            max_free_transfers=5,
+            rules=SeasonRules(max_free_transfers=5),
         )
     )
     expected = [
@@ -380,7 +381,7 @@ def test_next_gameweek_transfers_2ft_allow_wildcard_no_unused():
             allow_unused_transfers=False,
             max_opt_transfers=2,
             chips=GameweekChips(chips_allowed=(Chip.WILDCARD,)),
-            max_free_transfers=2,
+            rules=SeasonRules(max_free_transfers=2),
         )
     )
     expected = [("1", 2, 0, 0), ("2", 1, 0, 0), ("W", 2, 0, 0)]
@@ -413,7 +414,7 @@ def test_next_gameweek_transfers_2ft_play_bench_boost_no_unused():
             allow_unused_transfers=False,
             max_opt_transfers=2,
             chips=GameweekChips(Chip.BENCH_BOOST),
-            max_free_transfers=2,
+            rules=SeasonRules(max_free_transfers=2),
         )
     )
     expected = [("B1", 2, 0, 0), ("B2", 1, 0, 0)]
@@ -525,7 +526,7 @@ def test_count_expected_outputs_no_chips_2ft_no_unused():
         allow_unused_transfers=False,
         gameweek=1,
         max_opt_transfers=2,
-        max_free_transfers=2,
+        rules=SeasonRules(max_free_transfers=2),
     )
     assert count == 14
 
@@ -549,7 +550,7 @@ def test_count_expected_outputs_no_chips_5ft_no_unused_max5():
         allow_unused_transfers=False,
         gameweek=1,
         max_opt_transfers=5,
-        max_free_transfers=5,
+        rules=SeasonRules(max_free_transfers=5),
     )
     assert count == 30
 
@@ -709,7 +710,7 @@ def test_next_gameweek_transfers_without_every_transfer_count():
             max_total_hit=None,
             allow_unused_transfers=True,
             max_opt_transfers=5,
-            max_free_transfers=5,
+            rules=SeasonRules(max_free_transfers=5),
             every_transfer_count=False,
         )
     )

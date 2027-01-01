@@ -2,7 +2,8 @@
 
 from sqlalchemy import select
 
-from airsenal.db.models import Fixture, Result
+from airsenal.db.models import Fixture, Player, Result
+from airsenal.prediction import features
 from airsenal.prediction.features import (
     PLAYER_HISTORY_COLUMNS,
     blank_player_row,
@@ -34,6 +35,22 @@ def test_get_player_history_df():
             if fixture.season == "1819":
                 assert fixture.gameweek is not None
                 assert fixture.gameweek < 12
+
+
+def test_first_player_without_matches(monkeypatch):
+    """Padding rows have no time zone, but can come before dates that do."""
+    list_players = features.list_players
+
+    def newest_player_first(*args, **kwargs):
+        players = list_players(*args, **kwargs)
+        new = Player(player_id=-1, name="New Player")
+        return [new, *players]
+
+    monkeypatch.setattr(features, "list_players", newest_player_first)
+    with past_data_session_scope() as ts:
+        df = get_player_history_df(season="1819", gameweek=12, dbsession=ts)
+    assert df["player_id"].iloc[0] == -1
+    assert df["date"].dt.tz is not None
 
 
 def test_padding_row_has_every_column():

@@ -118,6 +118,14 @@ def test_events_without_component_are_in_residual(field, total, expected):
     assert components[RESIDUAL] == expected
 
 
+@pytest.mark.parametrize(("season", "goal"), [("2021", 6), ("2425", 10)])
+def test_goalkeeper_goal_uses_the_seasons_rules(season, goal):
+    score = performance(points=2 + goal, goals=1, conceded=1)
+    components = actual_component_points(score, Position.GKP, season)
+    assert components["attacking"] == goal
+    assert sum(components.values()) == score.points
+
+
 def test_defensive_contribution_only_included_if_recorded():
     """Seasons before 25/26 don't have this component (rather than it being zero)."""
     before = actual_component_points(performance(points=2, conceded=1), Position.DEF)

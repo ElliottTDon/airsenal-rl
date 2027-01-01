@@ -206,7 +206,8 @@ def optimize(
                 allow_unused_transfers=constraints.allow_unused_transfers,
                 max_opt_transfers=constraints.max_opt_transfers,
                 chips=chip_schedule.for_gameweek(gameweeks[len(plan)]),
-                max_free_transfers=constraints.max_free_transfers,
+                rules=request.rules,
+                gameweek=gameweeks[len(plan)],
                 every_transfer_count=config.every_transfer_count,
             )
             for branch in branches:
@@ -281,7 +282,7 @@ def search_transfer_tree(
         allow_unused_transfers=constraints.allow_unused_transfers,
         max_opt_transfers=constraints.max_opt_transfers,
         chip_schedule=request.chip_schedule,
-        max_free_transfers=constraints.max_free_transfers,
+        rules=request.rules,
         season=request.season,
         chips_played=request.chips_played,
         every_transfer_count=config.every_transfer_count,

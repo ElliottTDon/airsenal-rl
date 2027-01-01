@@ -19,6 +19,7 @@ from airsenal.core.lookup import ConfigError
 from airsenal.db.models import Player
 from airsenal.db.queries.players import list_players, require_player
 from airsenal.db.session import get_session
+from airsenal.game.scoring import SQUAD_SIZE
 from airsenal.optimization.moves import (
     GameweekMove,
     calc_free_transfers,
@@ -29,6 +30,7 @@ from airsenal.optimization.protocols import TransferSearchRequest
 from airsenal.optimization.rl.data import rl_dir, view_from_database
 from airsenal.optimization.rl.game import (
     N_CANDIDATES,
+    N_FEATURES,
     SLOT_POSITIONS,
     GameweekView,
     SquadState,
@@ -59,7 +61,14 @@ def load_policy(path: Path) -> "PPO":
     except ImportError as e:
         msg = "The rl transfer optimizer needs an extra: run `uv sync --extra rl`"
         raise ConfigError(msg) from e
-    return PPO.load(path, device="cpu")
+    model = PPO.load(path, device="cpu")
+    if model.observation_space.shape != (N_FEATURES,):
+        msg = (
+            f"The policy at {path} was trained by a different version of AIrsenal. "
+            "Run `airsenal rl train` again."
+        )
+        raise ConfigError(msg)
+    return model
 
 
 @dataclass(frozen=True)
@@ -87,9 +96,11 @@ class RLOptimizer:
         players, view = _players_and_view(request)
         state = _state_from_squad(request, players)
         gameweek = request.gameweeks[0]
-        while state.n_transfers < request.constraints.max_opt_transfers:
+        unlimited = request.rules.has_unlimited_transfers(gameweek)
+        limit = SQUAD_SIZE if unlimited else request.constraints.max_opt_transfers
+        while state.n_transfers < limit:
             candidates = candidate_transfers(state, view)
-            observation = observe(state, view, candidates, gameweek)
+            observation = observe(state, view, candidates, gameweek, request.rules)
             action, _ = model.predict(observation, deterministic=True)
             choice = int(action) - 1
             if choice < 0 and _must_transfer(request, state):
@@ -98,8 +109,8 @@ class RLOptimizer:
             if not 0 <= choice < min(len(candidates), N_CANDIDATES):
                 break
             after = make_transfer(state, view, candidates, choice)
-            limit = request.constraints.max_total_hit
-            if limit is not None and after.points_hit > limit:
+            max_hit = request.constraints.max_total_hit
+            if max_hit is not None and after.points_hit > max_hit:
                 break
             state = after
 
@@ -114,7 +125,7 @@ def _must_transfer(request: TransferSearchRequest, state: SquadState) -> bool:
     return (
         not constraints.allow_unused_transfers
         and state.n_transfers == 0
-        and state.free_transfers >= constraints.max_free_transfers
+        and state.free_transfers == request.rules.max_free_transfers
     )
 
 
@@ -210,7 +221,7 @@ def _result(
     free_transfers = request.num_free_transfers
     for i, outcome in enumerate(outcomes):
         free_transfers = calc_free_transfers(
-            outcome.move, free_transfers, request.constraints.max_free_transfers
+            outcome.move, free_transfers, outcome.gameweek, request.rules
         )
         outcomes[i] = replace(outcome, free_transfers=free_transfers)
     plan = Plan(root_gameweek=gameweeks[0], outcomes=tuple(outcomes))

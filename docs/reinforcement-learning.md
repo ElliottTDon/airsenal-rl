@@ -26,6 +26,13 @@ uv run airsenal rl prepare --season 2425
 uv run airsenal rl prepare --season 2526
 ```
 
+Expected goals are only recorded from 2223 onwards, and the default models can't be used
+without them. For 2223 and earlier seasons, use the models fitted to goals:
+
+```shell
+uv run airsenal rl prepare --season 2223 --team-model extended --player-model conjugate
+```
+
 Train on some seasons, and evaluate on one that wasn't used for training:
 
 ```shell
@@ -50,7 +57,7 @@ loaded, so only use ones you trust.
 |---|---|
 | episode | a season, or in training the rest of one from a random gameweek, starting from a randomly generated squad |
 | action | 0 ends the gameweek, and 1 to 5 make one of the five best transfers |
-| observation | the gameweek, free transfers, transfers made, bank and predicted points, then the predicted gain and cost of each of the five transfers |
+| observation | the gameweek, free transfers, the season's transfer rules, transfers made, bank and predicted points, then the predicted gain and cost of each of the five transfers |
 | reward | when the gameweek ends, the points the squad really scored (less any hit), minus what the starting squad scored in the same gameweek |
 
 The five transfers are found in the same way as the `single` strategy: the best
@@ -68,6 +75,41 @@ The code is in `optimization/rl/`. `game.py` is a copy of the squad rules in num
 training needs hundreds of thousands of steps and `Squad` is too slow for that. If you
 change the rules in `squad/squad.py`, change them there too: `tests/e2e/test_rl.py`
 checks that they agree.
+
+## Each season's own rules
+
+FPL's rules change, so each season is played under the ones it really had, in training,
+in `airsenal rl evaluate` and in `airsenal replay`. They are in `game/rules.py`:
+
+| seasons | free transfers that can be saved | after a wildcard or free hit | goalkeeper's goal | one-off events |
+|---|---|---|---|---|
+| to 2324 | 2 | back to 1 | 6 points | 1920: unlimited transfers before gameweek 39 (the restart, which FPL called 30+). 2223: unlimited transfers before gameweek 17 (the World Cup) |
+| 2425 onwards | 5 | kept | 10 points | 2526: topped up to 5 in gameweek 16 (the Africa Cup of Nations) |
+
+The policy sees the rules as two numbers: how many free transfers can be saved, and how
+many it would have next gameweek if it stopped now. The second shows it a one-off event
+the gameweek before. So seasons with different rules can be used to train one policy,
+and it isn't taught that they are all the same game. In a gameweek with unlimited
+transfers it can change the whole squad, rather than two players.
+
+`tests/game/test_rules.py` checks that the rules give the same points hits that FPL took
+off AIrsenal's own entry, in every gameweek from 2021 to 2526. That entry never saved
+more than two transfers before 2425, so the limit itself comes from
+[FPL's announcement](https://www.premierleague.com/en/news/4058895). Two things are
+assumed rather than sourced: that everyone had one free transfer in the gameweek after
+unlimited ones, and that the 2324 rules also apply to seasons before 1617.
+
+Points are the ones really awarded, so they already follow the season's scoring. Points
+for defensive contributions started in 2526 and weren't recorded before then, so older
+seasons have none, and say nothing about which players would have got them.
+
+What is not covered:
+
+- Chip rules, such as the second free hit in 2122. The policy doesn't play chips.
+- `airsenal replay` with the other transfer optimizers still makes at most
+  `--max-transfers` in a gameweek with unlimited transfers, without a hit.
+- `airsenal replay` can't play a gameweek with no matches (7 in 2223, and 30 to 38 in
+  1920). `airsenal rl` can.
 
 ## Results
 

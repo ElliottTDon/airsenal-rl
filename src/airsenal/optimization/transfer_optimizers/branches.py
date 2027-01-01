@@ -12,7 +12,7 @@ from collections.abc import Iterable, Iterator
 from airsenal.db.queries.gameweeks import next_gameweek
 from airsenal.game.chips import chips_used_up
 from airsenal.game.enums import Chip
-from airsenal.game.scoring import MAX_FREE_TRANSFERS
+from airsenal.game.rules import CURRENT_RULES, SeasonRules, rules_for
 from airsenal.game.season import CURRENT_SEASON
 from airsenal.optimization.moves import (
     NO_CHIPS,
@@ -63,8 +63,9 @@ def next_gameweek_transfers(
     allow_unused_transfers: bool = False,
     max_opt_transfers: int = DEFAULT_MAX_OPT_TRANSFERS,
     chips: GameweekChips | None = None,
-    max_free_transfers: int = MAX_FREE_TRANSFERS,
+    rules: SeasonRules = CURRENT_RULES,
     *,
+    gameweek: int | None = None,
     every_transfer_count: bool = True,
 ) -> list[tuple[GameweekMove, int, int, int]]:
     """
@@ -81,6 +82,8 @@ def next_gameweek_transfers(
             callers may need to add it separately.
         every_transfer_count: If False, only consider making 0, 1, 2 or all of the
             free transfers (up to `max_opt_transfers`). See `transfer_counts`.
+        gameweek: The gameweek the moves are for, or None to ignore any one-off
+            events in `rules`.
 
     Returns:
         For each move: the move, the free transfers available the gameweek after, the
@@ -91,7 +94,9 @@ def next_gameweek_transfers(
 
     # Force at least one transfer if a free transfer would otherwise be lost.
     fewest = (
-        1 if not allow_unused_transfers and free_transfers == max_free_transfers else 0
+        1
+        if not allow_unused_transfers and free_transfers == rules.max_free_transfers
+        else 0
     )
     ft_choices = transfer_counts(
         free_transfers,
@@ -127,7 +132,7 @@ def next_gameweek_transfers(
     hit_this_gameweek = [calc_points_hit(move, free_transfers) for move in moves]
     total_points_hit = [hit_so_far + hit for hit in hit_this_gameweek]
     new_ft_available = [
-        calc_free_transfers(move, free_transfers, max_free_transfers) for move in moves
+        calc_free_transfers(move, free_transfers, gameweek, rules) for move in moves
     ]
 
     return list(
@@ -143,7 +148,7 @@ def _tree_levels(
     allow_unused_transfers: bool,
     max_opt_transfers: int,
     chip_schedule: ChipSchedule,
-    max_free_transfers: int,
+    rules: SeasonRules,
     *,
     season: str,
     chips_played: tuple[tuple[int, Chip], ...],
@@ -182,7 +187,8 @@ def _tree_levels(
                 max_opt_transfers=max_opt_transfers,
                 allow_unused_transfers=allow_unused_transfers,
                 chips=chip_schedule.for_gameweek(window_gameweek),
-                max_free_transfers=max_free_transfers,
+                rules=rules,
+                gameweek=window_gameweek,
                 every_transfer_count=every_transfer_count,
             )
             new_branches += [
@@ -201,7 +207,7 @@ def count_expected_outputs(
     allow_unused_transfers: bool = False,
     max_opt_transfers: int = DEFAULT_MAX_OPT_TRANSFERS,
     chip_schedule: ChipSchedule | None = None,
-    max_free_transfers: int = MAX_FREE_TRANSFERS,
+    rules: SeasonRules | None = None,
     *,
     season: str = CURRENT_SEASON,
     chips_played: Iterable[tuple[int, Chip]] = (),
@@ -216,6 +222,7 @@ def count_expected_outputs(
             window; None for no limit.
         allow_unused_transfers: If False, strategies that leave a free transfer
             unused - making none with a full bank of free transfers - are not counted.
+        rules: By default, the rules of `season`.
         chips_played: (gameweek, chip) for each chip played before the window.
 
     Returns:
@@ -223,6 +230,7 @@ def count_expected_outputs(
         be computed separately because it is not in the main tree, which can happen if
         `allow_unused_transfers=False`. The count always includes the baseline.
     """
+    rules = rules if rules is not None else rules_for(season)
     levels = list(
         _tree_levels(
             n_gameweeks,
@@ -232,7 +240,7 @@ def count_expected_outputs(
             allow_unused_transfers,
             max_opt_transfers,
             chip_schedule if chip_schedule is not None else ChipSchedule(),
-            max_free_transfers,
+            rules,
             season=season,
             chips_played=tuple(chips_played),
             every_transfer_count=every_transfer_count,
@@ -250,7 +258,7 @@ def count_expected_outputs(
     baseline_moves = (GameweekMove(),) * n_gameweeks
     baseline_excluded = not branches or branches[0][2] != baseline_moves
     if baseline_excluded:
-        branches.insert(0, (max_free_transfers, 0, baseline_moves))
+        branches.insert(0, (rules.max_free_transfers, 0, baseline_moves))
 
     return len(branches), baseline_excluded
 
@@ -275,7 +283,7 @@ def count_tree_nodes(
             constraints.allow_unused_transfers,
             constraints.max_opt_transfers,
             request.chip_schedule,
-            constraints.max_free_transfers,
+            request.rules,
             season=request.season,
             chips_played=request.chips_played,
             every_transfer_count=every_transfer_count,

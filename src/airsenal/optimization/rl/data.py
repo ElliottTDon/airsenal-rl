@@ -13,6 +13,7 @@ from airsenal.core.env import airsenal_home
 from airsenal.core.logging import get_logger
 from airsenal.core.lookup import ConfigError
 from airsenal.db.models import Fixture, Player, PlayerPrediction, PlayerScore
+from airsenal.db.queries.fixtures import get_fixtures_for_gameweeks
 from airsenal.db.queries.gameweeks import get_gameweeks_array, get_max_gameweek
 from airsenal.db.queries.players import list_players
 from airsenal.optimization.rl.game import (
@@ -151,7 +152,13 @@ def _prediction_tag(
     points_model: PointsModel | None,
     dbsession: Session,
 ) -> str:
-    """The tag of the predictions for these gameweeks, making them if there are none."""
+    """
+    The tag of the predictions for these gameweeks, making them if there are none.
+
+    Gameweeks without any matches, which are in the 19/20 and 22/23 seasons, are left
+    out as there is nothing to predict. If that is all of them, no predictions have the
+    tag.
+    """
     prefix = f"RL_{season}_GW{gameweeks[0]:02d}_"
     existing = dbsession.scalars(
         select(PlayerPrediction.tag)
@@ -160,8 +167,15 @@ def _prediction_tag(
     ).first()
     if existing is not None:
         return existing
+    with_matches = [
+        gameweek
+        for gameweek in gameweeks
+        if get_fixtures_for_gameweeks([gameweek], season, dbsession)
+    ]
+    if not with_matches:
+        return prefix
     return make_predictedscore_table(
-        gameweeks=gameweeks,
+        gameweeks=with_matches,
         season=season,
         tag_prefix=prefix,
         points_model=points_model,

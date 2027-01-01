@@ -10,10 +10,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
 from airsenal.game.enums import Chip
+from airsenal.game.rules import CURRENT_RULES, SeasonRules
 from airsenal.game.scoring import (
-    MAX_FREE_TRANSFERS,
     POINTS_HIT_COST,
-    free_transfers_after,
 )
 
 # Chips that replace the whole squad, so their labels don't include a number of
@@ -164,13 +163,18 @@ def calc_points_hit(
 def calc_free_transfers(
     move: GameweekMove,
     prev_free_transfers: int,
-    max_free_transfers: int = MAX_FREE_TRANSFERS,
+    gameweek: int | None = None,
+    rules: SeasonRules = CURRENT_RULES,
 ) -> int:
-    """How many free transfers are available the gameweek after `move`."""
-    return free_transfers_after(
+    """
+    How many free transfers are available the gameweek after `move`.
+
+    `gameweek` is the one the move is made in, or None to ignore one-off events.
+    """
+    return rules.free_transfers_after(
         move.n_transfers,
         prev_free_transfers,
-        max_free_transfers,
+        gameweek,
         rebuilds_squad=move.rebuilds_squad,
     )
 

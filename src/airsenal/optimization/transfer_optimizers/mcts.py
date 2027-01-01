@@ -223,7 +223,8 @@ class _Search:
             allow_unused_transfers=constraints.allow_unused_transfers,
             max_opt_transfers=constraints.max_opt_transfers,
             chips=self.request.chip_schedule.for_gameweek(gameweek),
-            max_free_transfers=constraints.max_free_transfers,
+            rules=self.request.rules,
+            gameweek=gameweek,
         )
 
     def attach(self, node: _Node, branch: Branch, made: MadeNode) -> _Node:
@@ -409,7 +410,8 @@ class _Search:
             free_transfers = calc_free_transfers(
                 GameweekMove(),
                 free_transfers,
-                self.request.constraints.max_free_transfers,
+                gameweek,
+                self.request.rules,
             )
             plan = plan.extend(
                 GameweekOutcome(

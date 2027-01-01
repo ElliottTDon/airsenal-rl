@@ -85,7 +85,8 @@ a row names a module that doesn't exist.
 | file | what is in it |
 |---|---|
 | `game/enums.py` | `Position` and `Chip` |
-| `game/scoring.py` | FPL's own rules: points per event, `SQUAD_SIZE`, `POINTS_HIT_COST`, free transfer accrual |
+| `game/scoring.py` | FPL's own rules: points per event, `SQUAD_SIZE`, `POINTS_HIT_COST` |
+| `game/rules.py` | the rules that change between seasons, such as how many free transfers can be saved: `rules_for(season)` |
 | `game/season.py` | which season it is, and how a season is written |
 | `game/chips.py` | how many of each chip a season gives, and which are used up by a gameweek |
 | `game/mappings.py` | what other data sources call clubs, positions and chips |
