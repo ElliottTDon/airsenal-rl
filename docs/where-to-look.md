@@ -22,6 +22,9 @@ Every command, where it is defined, and the function that does the work.
 | `airsenal apply transfers` | `cli/apply.py` | `make_transfers` in `apply/transfers.py` (and `set_lineup` after it) |
 | `airsenal apply lineup` | `cli/apply.py` | `set_lineup` in `apply/lineup.py` |
 | `airsenal replay` | `cli/replay.py` | `run_replays` → `replay_season` in `pipeline/replay.py` |
+| `airsenal rl prepare` | `cli/rl.py` | `prepare_season` in `optimization/rl/data.py` |
+| `airsenal rl train` | `cli/rl.py` | `train_policy` in `optimization/rl/training.py`, which plays `TransferEnv` in `optimization/rl/env.py` |
+| `airsenal rl evaluate` | `cli/rl.py` | `evaluate_policy` in `optimization/rl/training.py` |
 | `airsenal env get` | `cli/env.py` | `core/env.py` |
 | `airsenal env set` | `cli/env.py` | `save_env` in `core/env.py` |
 | `airsenal env delete` | `cli/env.py` | `delete_env` in `core/env.py` |
@@ -90,6 +93,7 @@ module and line number that wrote it, e.g. `airsenal.prediction.run:112`.
 |---|---|
 | change how transfers are chosen in a gameweek | `optimization/strategies/`, one module per strategy |
 | change how the whole window is searched | `optimization/transfer_optimizers/`, one module per search; the moves legal in each gameweek, and what taking one scores, are in `branches.py` |
+| change what the reinforcement learning policy sees, or can do | `observe` and `candidate_transfers` in `optimization/rl/game.py`, then train it again: [reinforcement-learning.md](reinforcement-learning.md) |
 | change how a squad is valued over the window: substitute weights, discounting later gameweeks | `optimization/squad_score.py` |
 | change the limit on total hits, or other transfer constraints | `optimization/protocols.py`, and `transfer_constraints` in `cli/_components.py` |
 | change how a squad is built from scratch | `optimization/squad_optimizers/` |

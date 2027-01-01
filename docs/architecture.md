@@ -159,6 +159,7 @@ a row names a module that doesn't exist.
 | `optimization/run_squad.py` | running a from-scratch squad build |
 | `optimization/persist.py` | writing a plan to the `transfer_suggestion` and `transaction` tables |
 | `optimization/transfer_optimizers/` | one module per whole-window search |
+| `optimization/rl/` | the reinforcement learning policy behind `--transfer-optimizer rl`: a fast copy of the transfer game, its data, the environment and training; see [reinforcement-learning.md](reinforcement-learning.md) |
 | `optimization/strategies/` | one module per way of choosing a gameweek's transfers |
 | `optimization/squad_optimizers/` | one module per whole-squad builder |
 | `apply/transfers.py` | posting the suggested transfers, and `build_transfer_payload` for checking them without posting |

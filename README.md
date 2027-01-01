@@ -114,9 +114,9 @@ The PyPI release provides the same `airsenal` command described in [Getting Star
 
 <details>
 
-  AIrsenal has optional dependencies for plotting (`plot`) and running notebooks (`notebook`). To install them all:
+  AIrsenal has optional dependencies for plotting (`plot`), running notebooks (`notebook`) and choosing transfers with [reinforcement learning](docs/reinforcement-learning.md) (`rl`). To install them all:
   - With uv: `uv sync --all-extras`
-  - Without uv: `pip install ".[notebook,plot]"`
+  - Without uv: `pip install ".[notebook,plot,rl]"`
 
   The dev toolchain is in the `dev` dependency group, which `uv sync` installs by default.
 
@@ -280,6 +280,8 @@ Then:
   new code goes.
 - [docs/adding-a-model.md](docs/adding-a-model.md) — how to plug in your own prediction
   model or optimisation algorithm, and how to find out whether it beats the current one.
+- [docs/reinforcement-learning.md](docs/reinforcement-learning.md) — training a policy to
+  choose transfers.
 - [docs/how-it-works.md](docs/how-it-works.md) — the database schema and how points
   predictions are built.
 - [CodingConventions.md](CodingConventions.md) — the conventions we follow.
